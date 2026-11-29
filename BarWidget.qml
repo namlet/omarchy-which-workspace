@@ -195,8 +195,35 @@ Panel {
         // isn't captured shows just its icon. A ScreencopyView grabs a frame as soon as it has a source, and
         // the tiles exist even while the overlay is closed, so closing releases them.
         readonly property bool allowed: root.opened && thumb.win !== null && thumb.win.capturable === true
-        captureSource: allowed && thumb.win.ref ? thumb.win.ref.wayland : null
+        captureSource: allowed && !restarting && thumb.win.ref ? thumb.win.ref.wayland : null
         live: allowed && thumb.win.special === true
+
+        // A capture Hyprland rejected (its window was resizing) is dropped, and a
+        // resized window's capture is out of date. Either way a new capture needs a new
+        // source, so drop it for a moment and set it again. Model.retryCapture says
+        // when to try again.
+        property bool restarting: false
+        property int attempts: 0
+        function restart() {
+          capture.restarting = true
+          Qt.callLater(function() { capture.restarting = false; retry.restart() })
+        }
+
+        Timer {
+          id: retry
+          interval: Model.CAPTURE_RETRY_MS
+          onTriggered: if (Model.retryCapture(capture.allowed, capture.hasContent, capture.attempts)) {
+            capture.attempts++
+            capture.restart()
+          }
+        }
+
+        onAllowedChanged: if (allowed) { attempts = 0; retry.restart() }
+        onHasContentChanged: if (hasContent) retry.stop(); else if (allowed) retry.restart()
+
+        // A new size means the window was resized: capture it again.
+        readonly property real windowBytes: thumb.win ? thumb.win.captureBytes : 0
+        onWindowBytesChanged: if (allowed) { attempts = 0; restart() }
 
         Connections {
           target: root

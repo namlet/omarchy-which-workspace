@@ -63,12 +63,22 @@ Item {
     border.color: Qt.alpha(tile.foreground, 0.18)
     clip: true
 
+    // Keyed by window address, so a cell (and its capture) stays while its window
+    // does, and reads that window's latest data. Drawn in the list's order, which puts
+    // floating windows on top.
     Repeater {
-      model: tile.workspace ? tile.workspace.windows : []
+      model: KeyedModel {
+        keys: tile.workspace ? tile.workspace.windows.map(function(w) { return w.address }) : []
+      }
 
       Item {
         id: cell
-        required property var modelData
+        required property string key
+        readonly property int position: tile.workspace ? tile.workspace.windows.findIndex(function(w) { return w.address === cell.key }) : -1
+        // A closing window's cell keeps this until it is removed.
+        readonly property var modelData: position >= 0 ? tile.workspace.windows[position]
+          : ({ address: "", appId: "", title: "", icon: "", rect: { x: 0, y: 0, w: 0, h: 0 } })
+        z: position
         readonly property bool current: tile.cursorAddress !== "" && tile.cursorAddress === modelData.address
         readonly property bool hovered: mouse.containsMouse
 

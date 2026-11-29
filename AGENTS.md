@@ -43,7 +43,7 @@ Follows the layout of Omarchy's first-party plugins and the marketplace rules:
 | `manifest.json` | Plugin manifest at the repo root. `id` is permanent once published. |
 | `BarWidget.qml` | Entry point: thin shell adapter (bar button, `OverlayWindow` with scrim and translucent card, Hyprland data, live `ScreencopyView` thumbnails). No logic worth testing lives here. |
 | `Model.js` | All logic as pure functions (grouping, geometry, labels, validation), ending in the guarded `module.exports` block so both QML and Node load it. |
-| `components/` | Drawing in plain QtQuick, no `qs.*` or Quickshell imports, so it loads headless: `WorkspaceGrid`, `WorkspaceTile`, `Thumbnail`. Text arrives translated. |
+| `components/` | Drawing in plain QtQuick, no `qs.*` or Quickshell imports, so it loads headless: `WorkspaceGrid`, `WorkspaceTile`, `Thumbnail`, and `KeyedModel`, which keeps tiles and thumbnails alive across updates. Text arrives translated. |
 | `tools/preview.qml` | Mockup with made-up windows through the real model and components: `make preview` (or `PNG=out.png`). |
 | `i18n/*.json` | Flat string catalogs, one per Omarchy language code. `en.json` is the fallback. |
 | `tests/*.test.js` | `node --test` unit tests for `Model.js`. |
@@ -76,7 +76,14 @@ From the shell docs and the marketplace's SUBMISSION.md and SECURITY.md:
   (`Model.capturesSupported`, from one `hyprctl version -j` run at startup, no timer).
   All captures together stay within `Model.CAPTURE_BUDGET` (128 MB, workspaces on
   screen first): a capture buffer is the window at full resolution however small it
-  is drawn. A monitor coming or going closes the overlay. Geometry and monitor snapshots are
+  is drawn. A monitor coming or going closes the overlay. Tiles and thumbnails sit in
+  `KeyedModel`s (by workspace id and window address), so an update from Hyprland
+  changes them in place: handing a Repeater the fresh list would rebuild every
+  thumbnail and restart every capture. A window that changes size is captured again.
+  Hyprland 0.57 rejects a capture while its window is resizing, and Quickshell drops
+  it, so a capture that hasn't arrived is retried: a `Timer` (no `Process`), only
+  after a capture was asked for, at most `Model.CAPTURE_RETRIES` times
+  (`Model.retryCapture`). Geometry and monitor snapshots are
   refreshed on Hyprland events (window opened or moved, floating toggled, scratchpad,
   monitor added or removed), never on a timer.
 - **Theme and motion.** Colors from `bar.*` or `Commons.Color` (always through the
