@@ -322,3 +322,63 @@ test("the budget never makes an uncapturable window capturable, and zero capture
   assert.deepEqual(captured(budgeted(list, [1], 0)), [])
   assert.deepEqual(captured(budgeted(list, [1], undefined)), [])
 })
+
+// Keyed models: thumbnails must survive updates, so a list model changes only where
+// the keys change. Applying the steps in order turns `from` into `to`.
+const applySteps = (from, steps) => {
+  const list = from.slice()
+  steps.forEach((s) => {
+    if (s.op === "remove") list.splice(s.at, 1)
+    else if (s.op === "move") list.splice(s.to, 0, list.splice(s.from, 1)[0])
+    else if (s.op === "insert") list.splice(s.at, 0, s.key)
+  })
+  return list
+}
+
+test("the same keys need no steps", () => {
+  assert.deepEqual(Model.keyedChanges(["a", "b", "c"], ["a", "b", "c"]), [])
+  assert.deepEqual(Model.keyedChanges([], []), [])
+})
+
+test("a key coming or going touches only that key", () => {
+  assert.deepEqual(Model.keyedChanges(["a", "c"], ["a", "b", "c"]), [{ op: "insert", at: 1, key: "b" }])
+  assert.deepEqual(Model.keyedChanges(["a", "b", "c"], ["a", "c"]), [{ op: "remove", at: 1 }])
+  assert.deepEqual(Model.keyedChanges([], ["a"]), [{ op: "insert", at: 0, key: "a" }])
+  assert.deepEqual(Model.keyedChanges(["a"], []), [{ op: "remove", at: 0 }])
+})
+
+test("reordered keys are moved, never removed and added back", () => {
+  const steps = Model.keyedChanges(["a", "b", "c"], ["c", "a", "b"])
+  assert.ok(steps.every((s) => s.op === "move"))
+  assert.deepEqual(applySteps(["a", "b", "c"], steps), ["c", "a", "b"])
+})
+
+test("any change of keys ends in exactly the new order", () => {
+  const cases = [
+    [["1", "2", "3"], ["3", "4", "1"]],
+    [["x", "y"], ["y", "z", "x", "w"]],
+    [["a", "b", "c", "d"], ["d", "c", "b", "a"]],
+    [["a", "b", "c"], []],
+    [[], ["c", "b", "a"]]
+  ]
+  cases.forEach(([from, to]) => assert.deepEqual(applySteps(from, Model.keyedChanges(from, to)), to))
+})
+
+test("keys survive a change unless they are gone", () => {
+  const steps = Model.keyedChanges(["a", "b", "c"], ["b", "d", "c"])
+  assert.deepEqual(steps.filter((s) => s.op === "remove").length, 1)
+  assert.deepEqual(steps.filter((s) => s.op === "insert").map((s) => s.key), ["d"])
+})
+
+// Hyprland rejects a capture while its window is resizing, and the capture is dropped.
+test("a capture that hasn't arrived is retried a few times, then left to the icon", () => {
+  assert.equal(Model.retryCapture(true, false, 0), true)
+  assert.equal(Model.retryCapture(true, false, Model.CAPTURE_RETRIES - 1), true)
+  assert.equal(Model.retryCapture(true, false, Model.CAPTURE_RETRIES), false)
+  assert.ok(Model.CAPTURE_RETRIES * Model.CAPTURE_RETRY_MS <= 2000, "gives up within two seconds")
+})
+
+test("no retry once the capture arrived, or when it isn't allowed", () => {
+  assert.equal(Model.retryCapture(true, true, 0), false)
+  assert.equal(Model.retryCapture(false, false, 0), false)
+})

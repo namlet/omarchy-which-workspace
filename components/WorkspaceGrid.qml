@@ -108,11 +108,14 @@ Column {
         }
       }
 
+      // Keyed, like the tiles below, so updates don't rebuild them.
       Repeater {
-        model: grid.scratchpadTiles
+        model: KeyedModel { keys: grid.scratchpadTiles.map(function(ws) { return String(ws.id) }) }
 
         WorkspaceTile {
-          required property var modelData
+          id: scratchTile
+          required property string key
+          readonly property var modelData: grid.scratchpadTiles.find(function(ws) { return String(ws.id) === scratchTile.key }) || grid.scratchpadTiles[0]
           workspace: modelData
           width: grid.scratchpadTileWidth * modelData.extent.w
           // Its place says what it is, and it shows only its windows.
@@ -144,13 +147,19 @@ Column {
     horizontalAlignment: Text.AlignHCenter
   }
 
-  // Each row centered on its own, so a short last row sits in the middle.
+  // Each row centered on its own, so a short last row sits in the middle. Rows are
+  // counted and tiles keyed by workspace, not handed lists: each update from Hyprland
+  // is a fresh list, and a list model would rebuild every tile and restart every
+  // capture. Only a change in the number of rows rebuilds them.
+  readonly property var rows: Model.chunk(grid.regular, grid.columns)
+
   Repeater {
-    model: Model.chunk(grid.regular, grid.columns)
+    model: grid.rows.length
 
     Item {
       id: rowSlot
-      required property var modelData
+      required property int index
+      readonly property var modelData: grid.rows[index] || []
       width: grid.width
       height: tileRow.implicitHeight
 
@@ -160,10 +169,12 @@ Column {
         spacing: grid.spacingSize
 
         Repeater {
-          model: rowSlot.modelData
+          model: KeyedModel { keys: rowSlot.modelData.map(function(ws) { return String(ws.id) }) }
 
           WorkspaceTile {
-            required property var modelData
+            id: rowTile
+            required property string key
+            readonly property var modelData: rowSlot.modelData.find(function(ws) { return String(ws.id) === rowTile.key }) || rowSlot.modelData[0]
             workspace: modelData
             width: grid.tileWidth
             label: Model.workspaceLabel(modelData, grid.withMonitor)
