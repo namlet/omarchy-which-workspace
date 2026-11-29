@@ -150,6 +150,18 @@ function withCaptureBudget(workspaces, activeIds, budget) {
   })
 }
 
+// Hyprland rejects a capture of a window while it is being resized (a new window
+// tiling in beside it, say), and Quickshell then drops that capture for good. So one
+// that hasn't arrived CAPTURE_RETRY_MS after it was asked for is asked for again, at
+// most CAPTURE_RETRIES times; then the window shows its icon. This is not polling: the
+// timer only runs after a capture was asked for and hasn't arrived.
+const CAPTURE_RETRIES = 5
+const CAPTURE_RETRY_MS = 300
+
+function retryCapture(allowed, hasContent, attempts) {
+  return allowed === true && hasContent !== true && attempts < CAPTURE_RETRIES
+}
+
 // workspaces: [{ id, name, monitor: { name, x, y, width, height, scale, transform },
 //   shown, windows: [{ address, appId, title, at: [x, y], size: [w, h], floating, icon, ref,
 //   monitorId, mapped }] }]
@@ -302,6 +314,35 @@ function fitTiles(count, width, height, spacing, aspect, captionHeight, maxTile,
   return biggest
 }
 
+// The steps that turn a list model's keys `from` into `to`, touching only what
+// changed: keys that are gone are removed, keys already there are moved into place,
+// and new keys are inserted. The view keeps the delegate of every key that stays, so a
+// thumbnail (a capture) survives updates instead of restarting. Steps apply in order:
+// { op: "remove", at }, { op: "move", from, to }, { op: "insert", at, key }.
+function keyedChanges(from, to) {
+  const steps = []
+  const list = (from || []).slice()
+  const target = to || []
+  for (let i = list.length - 1; i >= 0; i--) {
+    if (target.indexOf(list[i]) === -1) {
+      steps.push({ op: "remove", at: i })
+      list.splice(i, 1)
+    }
+  }
+  target.forEach(function(key, i) {
+    if (list[i] === key) return
+    const at = list.indexOf(key)
+    if (at === -1) {
+      steps.push({ op: "insert", at: i, key: key })
+      list.splice(i, 0, key)
+    } else {
+      steps.push({ op: "move", from: at, to: i })
+      list.splice(i, 0, list.splice(at, 1)[0])
+    }
+  })
+  return steps
+}
+
 // Split a list into rows of `size`, so each row can be centered on its own.
 function chunk(list, size) {
   const rows = []
@@ -313,7 +354,8 @@ if (typeof module !== "undefined") {
   module.exports = {
     MAX_TEXT, SLOTS, cleanText, normalizeAddress, focusExpression, logicalSize, layoutWindows, canCapture,
     capturesSupported, captureBytes, CAPTURE_BUDGET, withCaptureBudget,
+    CAPTURE_RETRIES, CAPTURE_RETRY_MS, retryCapture,
     occupiedWorkspaces, windowBounds, regular, shownSpecial, slotLabel, spansMonitors, workspaceLabel,
-    windowLabel, windowCount, flatWindows, moveCursor, fitTiles, chunk
+    windowLabel, windowCount, flatWindows, moveCursor, fitTiles, chunk, keyedChanges
   }
 }
