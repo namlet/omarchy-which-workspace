@@ -1,6 +1,6 @@
 # Production readiness
 
-Status per engineering practice in [AGENTS.md](../AGENTS.md). Last updated 2026-11-29.
+Status per engineering practice in [AGENTS.md](../AGENTS.md). Last updated 2026-12-06.
 
 | Practice | In place | Open | Owner |
 |---|---|---|---|
@@ -11,4 +11,5 @@ Status per engineering practice in [AGENTS.md](../AGENTS.md). Last updated 2026-
 | Security | Plain-text sinks, validated dispatch addresses, bounded text, no network/privileges; window captures only while the overlay is open (0.1.1) and only of windows on a present monitor (0.1.2: Hyprland 0.56.2 crashes when a capture starts for a window with no monitor; crashes 2026-11-16 twice, and 2026-11-17 during agent testing with the monitor off), and from 0.1.3 not at all before Hyprland 0.57.0, within a 128 MB budget for all captures (marketplace review of 0.1.2, omacom/omarchy-plugin-marketplace#15158: the monitor check can race an output change, and capture buffers are full size); secret scanning in our CI (GitHub code-security settings not used, by choice) | none | Nathan |
 | Observability | Shell journal (`journalctl --user -t omarchy-shell`) | none | n/a |
 | Disaster recovery | N/A, no stored data | none | n/a |
+| Marketplace listing | Listed on plugins.omarchy.org since 2026-11-16 (omacom/omarchy-plugin-marketplace#15072), category `Desktop`, tags `workspaces`, `hyprland`, `bar`. 0.1.4 (`ed20fe1`) approved and verified 2026-12-04 (#15158), after the review of 0.1.2 was addressed in 0.1.3 and kept in 0.1.4; the registry entry naming that commit checked by the agent 2026-12-06. Verification covers that exact commit and is not a security review | Each release needs a new verify request naming its commit | Nathan |
 | Documentation | README (install/usage/configure/update/remove, screenshot), AGENTS.md, marketplace `preview.png` (staged desktop, public content only) since 2026-11-15 | none | Nathan |
