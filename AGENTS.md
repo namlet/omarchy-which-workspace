@@ -183,10 +183,8 @@ file updated if a gap opened or closed.
 
 ## For the owner
 
-These need Nathan's decision. Record each with a date in the status file.
-
-- Before submitting: confirm the id is unused on plugins.omarchy.org, and pick
-  category `Desktop` and tags `workspaces`, `hyprland`, `bar`.
+These need Nathan's decision. Record each with a date in the status file. None are
+open.
 
 The repo itself (`namlet/omarchy-which-workspace`, public) and its branch rulesets are
 managed with `gh`: `gh api repos/namlet/omarchy-which-workspace/rulesets` lists them.
